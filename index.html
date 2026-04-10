@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculateur IMC</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f0f4f8;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --blue: #3b82f6;
+      --blue-dark: #2563eb;
+      --radius: 14px;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.10);
+      padding: 40px 36px;
+      width: 100%;
+      max-width: 500px;
+    }
+
+    .header { margin-bottom: 32px; }
+    .header h1 { font-size: 1.7rem; color: var(--text); font-weight: 700; }
+    .header p  { font-size: 0.875rem; color: var(--muted); margin-top: 4px; }
+
+    /* ── Inputs ── */
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      margin-bottom: 6px;
+    }
+
+    .input-wrap { position: relative; }
+
+    input[type="number"] {
+      width: 100%;
+      padding: 13px 42px 13px 14px;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text);
+      background: #f8fafc;
+      outline: none;
+      transition: border-color .2s, background .2s;
+      -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+    input[type="number"]:focus { border-color: var(--blue); background: #fff; }
+
+    .unit {
+      position: absolute; right: 12px; top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.8rem; font-weight: 700;
+      color: #94a3b8; pointer-events: none;
+    }
+
+    .err {
+      font-size: 0.75rem; color: #ef4444;
+      margin-top: 5px; display: none;
+    }
+
+    /* ── Button ── */
+    .btn-calc {
+      width: 100%; padding: 15px;
+      background: var(--blue); color: #fff;
+      border: none; border-radius: 10px;
+      font-size: 1rem; font-weight: 700;
+      cursor: pointer; letter-spacing: .02em;
+      transition: background .2s, transform .1s;
+    }
+    .btn-calc:hover  { background: var(--blue-dark); }
+    .btn-calc:active { transform: scale(.98); }
+
+    /* ── Result panel ── */
+    #result { display: none; margin-top: 32px; }
+
+    .imc-display {
+      display: flex; flex-direction: column; align-items: center;
+      padding: 28px 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      transition: background .4s;
+    }
+
+    .imc-num {
+      font-size: 4rem; font-weight: 800; line-height: 1;
+      transition: color .4s;
+    }
+    .imc-unit { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+
+    .badge {
+      margin-top: 12px; padding: 5px 18px;
+      border-radius: 999px;
+      font-size: 0.875rem; font-weight: 700;
+      transition: background .4s, color .4s;
+    }
+
+    /* ── Interpretation ── */
+    .interp {
+      border-left: 4px solid;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      transition: border-color .4s, background .4s;
+    }
+    .interp .cat  { font-weight: 700; font-size: 0.95rem; margin-bottom: 4px; }
+    .interp .desc { font-size: 0.85rem; color: #4b5563; line-height: 1.55; }
+
+    /* ── Visual scale ── */
+    .scale-section { margin-bottom: 20px; }
+    .scale-title { font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing:.05em; }
+
+    .scale-bar {
+      display: flex; height: 12px; border-radius: 8px;
+      overflow: hidden; margin-bottom: 4px;
+    }
+    .scale-bar span { flex: 1; }
+
+    .marker-row { position: relative; height: 22px; margin-bottom: 10px; }
+    .marker {
+      position: absolute; top: 0;
+      transform: translateX(-50%);
+      font-size: 0.72rem; font-weight: 800;
+      color: #1e293b; white-space: nowrap;
+    }
+    .marker::before {
+      content: ''; display: block;
+      width: 2px; height: 10px;
+      background: #1e293b; margin: 0 auto 2px;
+    }
+
+    .legend {
+      display: flex; flex-wrap: wrap; gap: 7px;
+    }
+    .leg {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 0.7rem; color: #4b5563;
+    }
+    .leg-dot {
+      width: 10px; height: 10px;
+      border-radius: 3px; flex-shrink: 0;
+    }
+
+    /* ── Reset ── */
+    .btn-reset {
+      width: 100%; padding: 12px;
+      background: #f1f5f9; color: var(--text);
+      border: none; border-radius: 10px;
+      font-size: 0.9rem; font-weight: 600;
+      cursor: pointer;
+      transition: background .2s;
+      margin-top: 4px;
+    }
+    .btn-reset:hover { background: #e2e8f0; }
+
+    /* ── Color themes ── */
+    /* severe-thin */
+    .c0-bg   { background: #f3e8ff; }
+    .c0-text { color: #7c3aed; }
+    .c0-badge{ background: #ede9fe; color: #7c3aed; }
+    .c0-bar  { background: #7c3aed; }
+    .c0-interp{ border-color: #7c3aed; background: #faf5ff; }
+    .c0-dot  { background: #7c3aed; }
+
+    /* moderate-thin */
+    .c1-bg   { background: #ede9fe; }
+    .c1-text { color: #6d28d9; }
+    .c1-badge{ background: #ddd6fe; color: #6d28d9; }
+    .c1-bar  { background: #6d28d9; }
+    .c1-interp{ border-color: #6d28d9; background: #faf5ff; }
+    .c1-dot  { background: #6d28d9; }
+
+    /* mild-thin */
+    .c2-bg   { background: #ede9fe; }
+    .c2-text { color: #a78bfa; }
+    .c2-badge{ background: #ddd6fe; color: #7c3aed; }
+    .c2-bar  { background: #a78bfa; }
+    .c2-interp{ border-color: #a78bfa; background: #faf5ff; }
+    .c2-dot  { background: #a78bfa; }
+
+    /* normal */
+    .c3-bg   { background: #dcfce7; }
+    .c3-text { color: #16a34a; }
+    .c3-badge{ background: #bbf7d0; color: #15803d; }
+    .c3-bar  { background: #22c55e; }
+    .c3-interp{ border-color: #22c55e; background: #f0fdf4; }
+    .c3-dot  { background: #22c55e; }
+
+    /* overweight */
+    .c4-bg   { background: #fef9c3; }
+    .c4-text { color: #b45309; }
+    .c4-badge{ background: #fde68a; color: #92400e; }
+    .c4-bar  { background: #f59e0b; }
+    .c4-interp{ border-color: #f59e0b; background: #fffbeb; }
+    .c4-dot  { background: #f59e0b; }
+
+    /* obese I */
+    .c5-bg   { background: #ffedd5; }
+    .c5-text { color: #c2410c; }
+    .c5-badge{ background: #fed7aa; color: #9a3412; }
+    .c5-bar  { background: #f97316; }
+    .c5-interp{ border-color: #f97316; background: #fff7ed; }
+    .c5-dot  { background: #f97316; }
+
+    /* obese II */
+    .c6-bg   { background: #fee2e2; }
+    .c6-text { color: #dc2626; }
+    .c6-badge{ background: #fecaca; color: #b91c1c; }
+    .c6-bar  { background: #ef4444; }
+    .c6-interp{ border-color: #ef4444; background: #fef2f2; }
+    .c6-dot  { background: #ef4444; }
+
+    /* obese III */
+    .c7-bg   { background: #fecaca; }
+    .c7-text { color: #991b1b; }
+    .c7-badge{ background: #fca5a5; color: #7f1d1d; }
+    .c7-bar  { background: #991b1b; }
+    .c7-interp{ border-color: #991b1b; background: #fef2f2; }
+    .c7-dot  { background: #991b1b; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <div class="header">
+    <h1>Calculateur IMC</h1>
+    <p>Indice de Masse Corporelle &mdash; Normes OMS 2004</p>
+  </div>
+
+  <div class="fields">
+    <div class="field">
+      <label for="poids">Poids</label>
+      <div class="input-wrap">
+        <input type="number" id="poids" placeholder="70" min="1" max="500" step="0.1" />
+        <span class="unit">kg</span>
+      </div>
+      <div class="err" id="err-poids">Valeur invalide (1–500 kg)</div>
+    </div>
+    <div class="field">
+      <label for="taille">Taille</label>
+      <div class="input-wrap">
+        <input type="number" id="taille" placeholder="175" min="50" max="300" step="0.1" />
+        <span class="unit">cm</span>
+      </div>
+      <div class="err" id="err-taille">Valeur invalide (50–300 cm)</div>
+    </div>
+  </div>
+
+  <button class="btn-calc" onclick="calculer()">Calculer mon IMC</button>
+
+  <div id="result">
+
+    <div class="imc-display" id="imc-display">
+      <div class="imc-num" id="imc-num">--</div>
+      <div class="imc-unit">kg / m²</div>
+      <div class="badge" id="badge"></div>
+    </div>
+
+    <div class="interp" id="interp">
+      <div class="cat"  id="interp-cat"></div>
+      <div class="desc" id="interp-desc"></div>
+    </div>
+
+    <div class="scale-section">
+      <div class="scale-title">Echelle OMS</div>
+      <div class="scale-bar" id="scale-bar"></div>
+      <div class="marker-row">
+        <span class="marker" id="marker"></span>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <button class="btn-reset" onclick="reinitialiser()">&#8635; Recommencer</button>
+  </div>
+</div>
+
+<script>
+  const CATS = [
+    {
+      label: 'Maigreur sévère',
+      range: '< 16',
+      max: 16,
+      c: 0,
+      desc: 'IMC très bas (stade III). Des risques vitaux sont présents : déficiences nutritionnelles graves, insuffisances organiques. Une consultation médicale urgente est indispensable.'
+    },
+    {
+      label: 'Maigreur modérée',
+      range: '16 – 16.9',
+      max: 17,
+      c: 1,
+      desc: 'IMC bas (stade II). Un suivi médical et nutritionnel adapté est nécessaire pour retrouver progressivement un poids corporel sain.'
+    },
+    {
+      label: 'Maigreur légère',
+      range: '17 – 18.4',
+      max: 18.5,
+      c: 2,
+      desc: 'IMC légèrement insuffisant (stade I). Une alimentation enrichie et un suivi diététique sont recommandés pour atteindre un poids optimal.'
+    },
+    {
+      label: 'Poids normal',
+      range: '18.5 – 24.9',
+      max: 25,
+      c: 3,
+      desc: 'IMC dans la plage normale selon l\'OMS. Continuez à maintenir une alimentation équilibrée et une activité physique régulière pour préserver votre bonne santé.'
+    },
+    {
+      label: 'Surpoids',
+      range: '25 – 29.9',
+      max: 30,
+      c: 4,
+      desc: 'IMC légèrement élevé. Des ajustements alimentaires et une augmentation de l\'activité physique sont recommandés pour réduire les risques cardiovasculaires et métaboliques.'
+    },
+    {
+      label: 'Obésité — Classe I',
+      range: '30 – 34.9',
+      max: 35,
+      c: 5,
+      desc: 'Obésité modérée. Le risque de diabète de type 2, d\'hypertension et de maladies cardiovasculaires est accru. Un suivi médical et un programme diéto-sportif sont conseillés.'
+    },
+    {
+      label: 'Obésité — Classe II',
+      range: '35 – 39.9',
+      max: 40,
+      c: 6,
+      desc: 'Obésité sévère. Les complications de santé sont importantes et multiples. Une prise en charge médicale pluridisciplinaire est fortement recommandée.'
+    },
+    {
+      label: 'Obésité — Classe III',
+      range: '≥ 40',
+      max: Infinity,
+      c: 7,
+      desc: 'Obésité morbide. Risques vitaux élevés. Une intervention médicale spécialisée est indispensable ; des options chirurgicales (bariatrie) peuvent être envisagées.'
+    }
+  ];
+
+  // Build static scale bar & legend once
+  (function buildScale() {
+    const bar = document.getElementById('scale-bar');
+    const leg = document.getElementById('legend');
+    CATS.forEach((cat, i) => {
+      const s = document.createElement('span');
+      s.className = `c${i}-bar`;
+      s.title = cat.range;
+      bar.appendChild(s);
+
+      const d = document.createElement('div');
+      d.className = 'leg';
+      d.innerHTML = `<div class="leg-dot c${i}-dot"></div>${cat.label} (${cat.range})`;
+      leg.appendChild(d);
+    });
+  })();
+
+  // Map an IMC value to a percentage on the bar (domain: 10–50)
+  function toPercent(imc) {
+    const lo = 10, hi = 50;
+    return ((Math.min(Math.max(imc, lo), hi) - lo) / (hi - lo)) * 100;
+  }
+
+  function getCategory(imc) {
+    return CATS.find(c => imc < c.max);
+  }
+
+  function validate() {
+    const p = parseFloat(document.getElementById('poids').value);
+    const t = parseFloat(document.getElementById('taille').value);
+    let ok = true;
+
+    document.getElementById('err-poids').style.display  = 'none';
+    document.getElementById('err-taille').style.display = 'none';
+
+    if (isNaN(p) || p < 1   || p > 500) { document.getElementById('err-poids').style.display  = 'block'; ok = false; }
+    if (isNaN(t) || t < 50  || t > 300) { document.getElementById('err-taille').style.display = 'block'; ok = false; }
+
+    return ok ? { p, t } : null;
+  }
+
+  function calculer() {
+    const data = validate();
+    if (!data) return;
+
+    const imc = data.p / Math.pow(data.t / 100, 2);
+    const cat = getCategory(imc);
+    const ci  = cat.c;
+
+    // IMC value
+    document.getElementById('imc-num').textContent = imc.toFixed(1);
+    document.getElementById('imc-num').className   = `imc-num c${ci}-text`;
+
+    // Display background
+    document.getElementById('imc-display').className = `imc-display c${ci}-bg`;
+
+    // Badge
+    const badge = document.getElementById('badge');
+    badge.textContent = cat.label;
+    badge.className   = `badge c${ci}-badge`;
+
+    // Interpretation
+    const interp = document.getElementById('interp');
+    interp.className = `interp c${ci}-interp`;
+    document.getElementById('interp-cat').textContent  = cat.label;
+    document.getElementById('interp-cat').style.color  = `var(--c${ci})`;
+    document.getElementById('interp-desc').textContent = cat.desc;
+
+    // Marker
+    const marker = document.getElementById('marker');
+    marker.style.left   = toPercent(imc) + '%';
+    marker.textContent  = imc.toFixed(1);
+
+    document.getElementById('result').style.display = 'block';
+    document.getElementById('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function reinitialiser() {
+    document.getElementById('poids').value  = '';
+    document.getElementById('taille').value = '';
+    document.getElementById('result').style.display = 'none';
+    document.getElementById('err-poids').style.display  = 'none';
+    document.getElementById('err-taille').style.display = 'none';
+    document.getElementById('poids').focus();
+  }
+
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') calculer(); });
+</script>
+
+</body>
+</html>
